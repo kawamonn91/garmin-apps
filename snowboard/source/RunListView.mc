@@ -17,7 +17,7 @@ module RunList {
             var runDay = (date.month as Number) * 100 + date.day;
             number = runDay == day ? number + 1 : 1; // 本数は日ごとに数え直す
             day = runDay;
-            var label = "#" + number + "  " + run.descent.format("%.0f") + " m";
+            var label = "#" + number + "  " + run.descent.format("%.0f") + " m  " + Format.km(run.distance);
             var detail = date.month + "/" + date.day + " " + date.hour + ":" + date.min.format("%02d")
                 + "  " + Format.duration(run.duration * 1000)
                 + "  " + Format.kmh(run.topSpeed) + " km/h";
