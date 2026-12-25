@@ -137,6 +137,15 @@ class StoreUploadTest(unittest.TestCase):
         self.run_tool("upload", "0.2.3", self.folder)
         self.assertEqual(set(self.state["versions"].values()), {"0.2.3"})
 
+    def test_falls_back_to_new_app_version_when_external_version_missing(self):
+        for app_id in store_upload.APPS.values():
+            self.state["versions"][app_id] = None
+            self.state["staged"][app_id] = "0.2.2"
+        self.assertIn("ストアの版は 0.2.2", self.run_tool("check"))
+        self.run_tool("upload", "0.2.3", self.folder)
+        self.assertEqual(set(self.state["staged"].values()), {"0.2.3"})
+        self.assertIn("登録済み", self.run_tool("upload", "0.2.3", self.folder))
+
     def test_skips_uploaded_version(self):
         self.assertIn("登録済み", self.run_tool("upload", "0.2.0", self.folder))
         self.assertEqual(self.state["files"], [])
