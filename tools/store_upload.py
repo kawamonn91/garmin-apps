@@ -65,6 +65,11 @@ OPTIONAL_TEXT_FIELDS = frozenset({
 })
 
 
+def published_version(details):
+    """ストア上の現在の版を返す。ベータ等で externalAppVersion が空のときは newAppVersion を見る"""
+    return details.get("externalAppVersion") or (details.get("appIqFileInfoResult") or {}).get("newAppVersion")
+
+
 def build_publish_metadata(details, temp_file_id, version, countries):
     """現在のメタデータから確定（PUT）用の appMetadata を組み立てる"""
     payload = {}
@@ -183,7 +188,7 @@ class Store:
         return details
 
     def current_version(self, app_id):
-        return self.metadata(app_id).get("externalAppVersion")
+        return published_version(self.metadata(app_id))
 
     def countries(self):
         if self._countries_cache is None:
@@ -246,7 +251,7 @@ def run(store, arguments, environment):
     store.sign_in(username, password)
     for app, app_id in APPS.items():
         details = store.metadata(app_id)
-        current = details.get("externalAppVersion")
+        current = published_version(details)
         staged = (details.get("appIqFileInfoResult") or {}).get("newAppVersion")
         if not packages:
             suffix = f"（仮登録: {staged}）" if staged and staged != current else ""
