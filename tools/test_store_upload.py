@@ -99,6 +99,12 @@ class StoreUploadTest(unittest.TestCase):
         self.assertNotIn("secret-value", str(caught.exception))
         self.assertEqual(self.state["logins"], 1)
 
+    def test_describes_page_without_leaking(self):
+        page = '<title>user@example.com</title> isRecaptchaEnabled = "true"; <form id="login-form">user@example.com'
+        text = store_upload.describe(page)
+        self.assertIn("画像認証", text)
+        self.assertNotIn("@", text)
+
     def test_refuses_public_app(self):
         self.state["beta"] = False
         with self.assertRaisesRegex(store_upload.StoreError, "ベータアプリではない"):
