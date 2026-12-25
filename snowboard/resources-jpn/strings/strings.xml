@@ -1,9 +1,18 @@
 <strings>
     <string id="AppName">スノーボード</string>
     <string id="Runs">滑走</string>
-    <string id="MaxSpeed">最高</string>
     <string id="Descent">滑降</string>
     <string id="HeartRate">心拍</string>
     <string id="RunsUnit">本</string>
     <string id="MeterUnit">m</string>
+    <string id="RunTopSpeed">最高速</string>
+    <string id="RunDescent">滑降</string>
+    <string id="OnRun">滑走中</string>
+    <string id="OnLift">リフト</string>
+    <string id="RunList">滑走一覧</string>
+    <string id="NoRuns">記録なし</string>
+    <string id="DeleteRun">この滑走を削除しますか？</string>
+    <string id="LapRun">滑走番号</string>
+    <string id="LapDescent">1本の滑降</string>
+    <string id="NoUnit"> </string>
 </strings>

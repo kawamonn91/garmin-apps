@@ -33,7 +33,7 @@ class DriveTracker extends Tracker {
         writeFields();
     }
 
-    function onSample(timeMs as Number, speed as Float?, altitude as Float?) as Boolean {
+    function onSample(timeMs as Number, speed as Float?, altitude as Float?, distance as Float?) as Boolean {
         if (speed != null) {
             _detector.update(timeMs, speed);
             writeFields();

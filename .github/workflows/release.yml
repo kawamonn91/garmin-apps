@@ -57,7 +57,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir dist
-          cp snowboard/bin/snowboard.{prg,iq} drive/bin/drive.{prg,iq} dist/
+          cp snowboard/bin/snowboard{.prg,.iq,-beta.iq} drive/bin/drive{.prg,.iq,-beta.iq} dist/
           (cd dist && sha256sum * > SHA256SUMS)
           gh release create "$GITHUB_REF_NAME" dist/* --target "$GITHUB_SHA" --title "$GITHUB_REF_NAME" \
             --notes "vívoactive 5 用。.prg を時計の GARMIN/APPS にコピーすると使えます（手順は README）。"

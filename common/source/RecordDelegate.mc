@@ -26,6 +26,33 @@ class RecordDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
+    //! 下のボタン。右スワイプも onBack になるので、押したときだけ届くこちらで受ける
+    function onKeyPressed(event as WatchUi.KeyEvent) as Boolean {
+        if (event.getKey() == WatchUi.KEY_ESC && _recorder.pressLap()) {
+            buzz();
+            WatchUi.requestUpdate();
+            return true;
+        }
+        return false;
+    }
+
+    function onNextPage() as Boolean {
+        return openDetail();
+    }
+
+    function onPreviousPage() as Boolean {
+        return openDetail();
+    }
+
+    private function openDetail() as Boolean {
+        var tracker = _recorder.getTracker();
+        if (tracker.getDetailLabel() == null) {
+            return false;
+        }
+        tracker.openDetail();
+        return true;
+    }
+
     //! 記録中は戻るを無視し、一時停止中はメニューを出す。記録前だけアプリを閉じる
     function onBack() as Boolean {
         if (!_recorder.hasSession()) {
@@ -46,6 +73,10 @@ class RecordDelegate extends WatchUi.BehaviorDelegate {
         menu.addItem(new WatchUi.MenuItem(Rez.Strings.Resume, null, :resume, null));
         menu.addItem(new WatchUi.MenuItem(Rez.Strings.Save, null, :save, null));
         menu.addItem(new WatchUi.MenuItem(Rez.Strings.Discard, null, :discard, null));
+        var detail = _recorder.getTracker().getDetailLabel();
+        if (detail != null) {
+            menu.addItem(new WatchUi.MenuItem(detail, null, :detail, null));
+        }
         WatchUi.pushView(menu, new PauseMenuDelegate(_recorder), WatchUi.SLIDE_UP);
     }
 }
@@ -66,6 +97,8 @@ class PauseMenuDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :save) {
             var saved = _recorder.save(createTracker());
             WatchUi.showToast(saved ? Rez.Strings.Saved : Rez.Strings.SaveFailed, null);
+        } else if (id == :detail) {
+            _recorder.getTracker().openDetail();
         } else if (id == :discard) {
             var message = WatchUi.loadResource(Rez.Strings.DiscardConfirm) as String;
             WatchUi.pushView(new WatchUi.Confirmation(message), new DiscardDelegate(_recorder), WatchUi.SLIDE_UP);

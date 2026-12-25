@@ -1,4 +1,6 @@
 <fitContributions>
     <fitField id="0" displayInActivitySummary="true" sortOrder="0" precision="0" dataLabel="@Strings.Runs" unitLabel="@Strings.RunsUnit" />
     <fitField id="1" displayInActivitySummary="true" sortOrder="1" precision="0" dataLabel="@Strings.Descent" unitLabel="@Strings.MeterUnit" />
+    <fitField id="2" displayInActivityLaps="true" sortOrder="2" precision="0" dataLabel="@Strings.LapRun" unitLabel="@Strings.NoUnit" />
+    <fitField id="3" displayInActivityLaps="true" sortOrder="3" precision="0" dataLabel="@Strings.LapDescent" unitLabel="@Strings.MeterUnit" />
 </fitContributions>

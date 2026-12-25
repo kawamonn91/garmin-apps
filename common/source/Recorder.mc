@@ -65,12 +65,28 @@ class Recorder {
         }
     }
 
+    //! 記録中の下ボタン。区切りとして扱われたら true
+    function pressLap() as Boolean {
+        var session = _session;
+        if (session == null || !session.isRecording() || !_tracker.onLapButton(getDistance())) {
+            return false;
+        }
+        session.addLap();
+        return true;
+    }
+
+    private function getDistance() as Float? {
+        var activity = Activity.getActivityInfo();
+        return activity == null ? null : activity.elapsedDistance;
+    }
+
     //! 保存できたら true。失敗したときは記録を手放さず、やり直せるようにする
     function save(next as Tracker) as Boolean {
         var session = _session;
         if (session == null) {
             return false;
         }
+        _tracker.onFinish(getDistance());
         pause();
         if (!session.save()) {
             return false;
@@ -85,6 +101,7 @@ class Recorder {
         if (session != null) {
             pause();
             session.discard();
+            _tracker.onDiscard();
         }
         _session = null;
         _tracker = next;
@@ -101,7 +118,7 @@ class Recorder {
         if (activity != null) {
             altitude = activity.altitude;
         }
-        if (_tracker.onSample(System.getTimer(), info.speed, altitude)) {
+        if (_tracker.onSample(System.getTimer(), info.speed, altitude, getDistance())) {
             session.addLap();
         }
         WatchUi.requestUpdate();
