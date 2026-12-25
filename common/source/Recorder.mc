@@ -92,13 +92,20 @@ class Recorder {
 
     function onPosition(info as Position.Info) as Void {
         var accuracy = info.accuracy;
-        _quality = accuracy == null ? 0 : accuracy as Number;
+        if (accuracy == null) {
+            _quality = 0;
+        } else {
+            _quality = accuracy as Number;
+        }
         var session = _session;
         if (session == null || !session.isRecording() || !isGpsReady()) {
             return;
         }
         var activity = Activity.getActivityInfo();
-        var altitude = activity == null ? null : activity.altitude;
+        var altitude = null as Float?;
+        if (activity != null) {
+            altitude = activity.altitude;
+        }
         if (_tracker.onSample(System.getTimer(), info.speed, altitude)) {
             session.addLap();
         }

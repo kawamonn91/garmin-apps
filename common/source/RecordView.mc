@@ -44,7 +44,10 @@ class RecordView extends WatchUi.View {
         var time = active && info != null ? info.timerTime : 0;
         dc.drawText(cx, h * 18 / 100, Graphics.FONT_SMALL, Format.duration(time), center);
 
-        var speed = info == null ? null : info.currentSpeed;
+        var speed = null as Float?;
+        if (info != null) {
+            speed = info.currentSpeed;
+        }
         dc.drawText(cx, h * 38 / 100, Graphics.FONT_NUMBER_MEDIUM, speed == null ? "0" : Format.kmh(speed), center);
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, h * 53 / 100, Graphics.FONT_XTINY, "km/h", center);
