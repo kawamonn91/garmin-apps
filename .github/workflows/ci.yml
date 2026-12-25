@@ -37,7 +37,10 @@ jobs:
         if: always()
         run: |
           sudo apt-get install -y -q netpbm >/dev/null
-          [ ! -f ${{ matrix.app }}/bin/screen.xwd ] || xwdtopnm < ${{ matrix.app }}/bin/screen.xwd | pnmtopng > screen.png
+          mkdir -p screens
+          for f in ${{ matrix.app }}/bin/*.xwd; do
+            [ ! -f "$f" ] || xwdtopnm < "$f" | pnmcut 0 0 588 944 | pnmtopng > "screens/$(basename "$f" .xwd).png"
+          done
 
       # 使い捨ての鍵で署名した確認用。配布用は release.yml で作る
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -46,7 +49,7 @@ jobs:
           name: ${{ matrix.app }}
           path: |
             ${{ matrix.app }}/bin/${{ matrix.app }}.prg
-            screen.png
+            screens/
           retention-days: 7
           if-no-files-found: ignore
 

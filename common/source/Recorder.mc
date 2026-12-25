@@ -91,12 +91,7 @@ class Recorder {
     }
 
     function onPosition(info as Position.Info) as Void {
-        var accuracy = info.accuracy;
-        if (accuracy == null) {
-            _quality = 0;
-        } else {
-            _quality = accuracy as Number;
-        }
+        _quality = info.accuracy as Number;
         var session = _session;
         if (session == null || !session.isRecording() || !isGpsReady()) {
             return;

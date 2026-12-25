@@ -1,6 +1,6 @@
 #!/bin/bash
 # connectiq-tester コンテナの中で動かす。使い方: tools/build.sh <アプリ> [開発者キー(.der)]
-# 型チェック（strict）→ 単体テスト → 実機用 .prg → ストア用 .iq → 画面の撮影
+# 型チェック（strict）→ 単体テスト → 実機用 .prg → ストア用 .iq → 操作の確認と撮影
 set -euo pipefail
 app=$1
 device=vivoactive5
@@ -30,9 +30,20 @@ echo "== 単体テスト"
 timeout 120 monkeydo bin/test.prg "$device" -t | tee /tmp/result.txt || true
 grep -q '^PASSED' /tmp/result.txt
 
-echo "== 画面の撮影"
-timeout 12 monkeydo "bin/$app.prg" "$device" >/tmp/run.txt 2>&1 &
-sleep 9
-cp /tmp/Xvfb_screen0 bin/screen.xwd
+echo "== 操作の確認と撮影"
+# 開始ボタンを押して記録し、もう一度押して一時停止メニューを出す
+(apt-get update && apt-get install -y --no-install-recommends xdotool) >/dev/null 2>&1
+shot() { cp /tmp/Xvfb_screen0 "bin/$1.xwd"; }
+press_start() { xdotool mousemove 520 332 mousedown 1; sleep 0.2; xdotool mouseup 1; }
+
+timeout 40 monkeydo "bin/$app.prg" "$device" >/tmp/run.txt 2>&1 &
+sleep 8
+shot 1-ready
+press_start
+sleep 5
+shot 2-recording
+press_start
+sleep 2
+shot 3-paused
 cat /tmp/run.txt
 if grep -qi 'error' /tmp/run.txt; then exit 1; fi
