@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <iq:manifest xmlns:iq="http://www.garmin.com/xml/connectiq" version="3">
-    <iq:application id="4514a16de32d455ba2b6a6d9287fb8df" type="watch-app" name="@Strings.AppName" entry="RecorderApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="5.0.0" version="0.2.0">
+    <iq:application id="4514a16de32d455ba2b6a6d9287fb8df" type="watch-app" name="@Strings.AppName" entry="RecorderApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="5.0.0" version="0.2.1">
         <iq:products>
             <iq:product id="vivoactive5"/>
         </iq:products>
