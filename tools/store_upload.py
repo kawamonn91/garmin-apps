@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""Connect IQ Store のベータアプリを、新しい版に更新する。
+
+使い方:
+    store_upload.py check                    ログインして、ストアの版を表示するだけ
+    store_upload.py upload <版> <フォルダ>   <フォルダ>/<アプリ>-beta.iq をアップロードする
+
+環境変数 GARMIN_USERNAME と GARMIN_PASSWORD でログインする。Garmin に公式の API はなく、
+開発者ページと同じ通信を使うため、ページの作りが変わると動かなくなる。
+その場合は、GitHub Releases の *-beta.iq を開発者ページから手動で上げる。
+
+- リポジトリもログも公開なので、応答の中身・Cookie・チケットは表示しない
+- ログインは 1 回しか試さない。画像認証や二段階認証を求められたら、そのまま失敗させる
+- ベータアプリ以外は更新しない
+
+手順は NxT-Solutions/Traceway の connectiq_store.py（MIT）を参考にした。
+"""
+
+import http.cookiejar
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from pathlib import Path
+
+STORE = "https://apps.garmin.com"
+SSO = "https://sso.garmin.com"
+APPS = json.loads((Path(__file__).parent / "store.json").read_text(encoding="utf-8"))
+
+
+class StoreError(Exception):
+    pass
+
+
+class Store:
+    def __init__(self, store=STORE, sso=SSO):
+        self.api = store + "/api/ciq-developerservices"
+        self.service = store + "/api/auth/login?returnTo=%2Fen-US%2Fdeveloper%2Fdashboard"
+        self.sign_in_url = sso + "/sso/signin?" + urllib.parse.urlencode(
+            {"service": self.service, "clientId": "APPS_LIBRARY", "embedWidget": "true"}
+        )
+        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        self.developer = None
+
+    def request(self, step, method, url, data=None, content_type=None):
+        """step は失敗したときに出す手順の名前。URL はチケットを含むことがあるので出さない"""
+        headers = {"User-Agent": "connect-iq-uploader/1.0", "Accept": "application/json, text/html"}
+        if content_type:
+            headers["Content-Type"] = content_type
+        try:
+            with self.opener.open(urllib.request.Request(url, data, headers, method=method), timeout=60) as response:
+                return response.read()
+        except urllib.error.HTTPError as error:
+            raise StoreError(f"{step}: HTTP {error.code}") from None
+        except urllib.error.URLError:
+            raise StoreError(f"{step}: 接続できません") from None
+
+    def json(self, step, method, url, data=None, content_type=None):
+        body = self.request(step, method, url, data, content_type)
+        try:
+            return json.loads(body) if body.strip() else None
+        except ValueError:
+            raise StoreError(f"{step}: 応答が JSON ではありません（ページの作りが変わった可能性）") from None
+
+    def sign_in(self, username, password):
+        page = self.request("ログイン画面", "GET", self.sign_in_url).decode(errors="replace")
+        fields = {}
+        for tag in re.findall(r"<input\b[^>]*>", page):
+            attributes = dict(re.findall(r'(\w+)="([^"]*)"', tag))
+            if attributes.get("type") == "hidden" and "name" in attributes:
+                fields[attributes["name"]] = attributes.get("value", "")
+        fields.update({"username": username, "password": password, "embed": "true"})
+        result = self.request(
+            "ログイン", "POST", self.sign_in_url,
+            urllib.parse.urlencode(fields).encode(), "application/x-www-form-urlencoded",
+        ).decode(errors="replace")
+        ticket = re.search(r"ticket=([A-Za-z0-9-]+)", result)
+        if not ticket:
+            status = re.search(r'var\s+status\s*=\s*"([A-Z_]{1,40})"', result)
+            raise StoreError(
+                f"ログインできません（{status.group(1) if status else '理由不明'}）。"
+                "ユーザー名とパスワード、二段階認証や画像認証を求められていないかを確認してください"
+            )
+        self.request("ログイン後の移動", "GET", self.service + "&ticket=" + ticket.group(1))
+        user = self.json("開発者情報", "GET", self.api + "/developers")
+        if not isinstance(user, dict) or not user.get("userId"):
+            raise StoreError("開発者情報: ログインした状態になっていません")
+        self.developer = user["userId"]
+
+    def app_url(self, app_id):
+        return f"{self.api}/developers/{self.developer}/apps/{app_id}"
+
+    def current_version(self, app_id):
+        details = self.json("アプリ情報", "GET", self.app_url(app_id) + "/metadata?isShadowApp=false")
+        if not isinstance(details, dict) or details.get("betaApp") is not True:
+            raise StoreError("アプリ情報: ベータアプリではないため中止します")
+        return (details.get("appIqFileInfoResult") or {}).get("newAppVersion")
+
+    def upload(self, app_id, package, version):
+        boundary = uuid.uuid4().hex
+        body = (
+            f'--{boundary}\r\nContent-Disposition: form-data; name="appBinaryFile"; filename="{package.name}"\r\n'
+            "Content-Type: application/octet-stream\r\n\r\n"
+        ).encode() + package.read_bytes() + f"\r\n--{boundary}--\r\n".encode()
+        query = urllib.parse.urlencode({"isNewAppVersion": "true", "appVersion": version, "appId": app_id})
+        checked = self.json(
+            "ファイルの検証", "POST", f"{self.api}/iqFiles/validate?{query}", body,
+            f"multipart/form-data; boundary={boundary}",
+        )
+        if not isinstance(checked, dict) or not checked.get("tempFileId"):
+            raise StoreError("ファイルの検証: 受け付けられませんでした")
+        if checked.get("signatureCheckSuccessFul") is False:
+            raise StoreError("ファイルの検証: 前の版と署名鍵が違います")
+        query = urllib.parse.urlencode({"locale": "en-US", "juniorAppUpdate": "false"})
+        self.request(
+            "新しい版の登録", "POST", f"{self.app_url(app_id)}/version?{query}",
+            json.dumps({"tempFileId": checked["tempFileId"], "appVersion": version}).encode(), "application/json",
+        )
+        if self.current_version(app_id) != version:
+            raise StoreError("新しい版の登録: 送信しましたが、ストアの版が変わっていません。開発者ページを確認してください")
+
+
+def run(store, arguments, environment):
+    username = environment.get("GARMIN_USERNAME", "").strip()
+    password = environment.get("GARMIN_PASSWORD", "")
+    if not username or not password:
+        raise StoreError("GARMIN_USERNAME と GARMIN_PASSWORD が登録されていません")
+    packages = {}
+    if arguments[0] == "upload":
+        version, folder = arguments[1], Path(arguments[2])
+        packages = {app: folder / f"{app}-beta.iq" for app in APPS}
+        missing = [path.name for path in packages.values() if not path.is_file()]
+        if missing:
+            raise StoreError("ファイルがありません: " + ", ".join(missing))
+
+    store.sign_in(username, password)
+    for app, app_id in APPS.items():
+        current = store.current_version(app_id)
+        if not packages:
+            print(f"{app}: ストアの版は {current}")
+        elif current == version:
+            print(f"{app}: {version} は登録済みです")
+        else:
+            store.upload(app_id, packages[app], version)
+            print(f"{app}: {current} から {version} に更新しました")
+
+
+def main():
+    arguments = sys.argv[1:]
+    if arguments != ["check"] and not (len(arguments) == 3 and arguments[0] == "upload"):
+        sys.exit(__doc__)
+    try:
+        run(Store(), arguments, os.environ)
+    except StoreError as error:
+        sys.exit(f"::error::{error}")
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
+    main()

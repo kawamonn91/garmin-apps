@@ -1,13 +1,21 @@
 # main に入った manifest.xml の版がまだ出ていなければ、署名済みの .prg / .iq を GitHub Releases に置く。
-# 版を上げていないマージでは何もしない。
+# 続けて、Connect IQ Store のベータアプリを更新する（tools/store_upload.py）。
+# 版を上げていないマージでは何もしない。手動実行では、ストアへの接続確認か、最新リリースの上げ直しができる。
 name: release
 
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: check = ストアの版を見るだけ / upload = 最新リリースをストアへ上げ直す
+        type: choice
+        options: [check, upload]
+        default: check
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release
@@ -21,6 +29,10 @@ jobs:
     name: release
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: write
+    outputs:
+      new: ${{ steps.version.outputs.new }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -72,3 +84,38 @@ jobs:
       - name: 開発者キーを消す
         if: always()
         run: rm -rf "$RUNNER_TEMP/key"
+
+  store:
+    name: store
+    needs: release
+    if: needs.release.outputs.new == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Garmin のログイン情報はこの環境だけにあり、main の実行からしか読めない。
+    # 第三者のコンテナやアクションは、このジョブでは使わない
+    environment: garmin-store
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: リリースのファイルを取ってくる
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(bash tools/version.sh)"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          gh release download "v$version" --pattern '*-beta.iq' --pattern SHA256SUMS --dir dist
+          (cd dist && sha256sum --check --ignore-missing SHA256SUMS)
+
+      - name: ストアのベータアプリを更新する
+        env:
+          GARMIN_USERNAME: ${{ secrets.GARMIN_USERNAME }}
+          GARMIN_PASSWORD: ${{ secrets.GARMIN_PASSWORD }}
+          MODE: ${{ inputs.mode || 'upload' }}
+        run: |
+          if [ "$MODE" = check ]; then
+            python3 tools/store_upload.py check
+          else
+            python3 tools/store_upload.py upload "$VERSION" dist
+          fi
