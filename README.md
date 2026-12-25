@@ -31,7 +31,10 @@ Connect IQ Store の「ベータアプリ」を使うと、審査なしで自分
 1. [Connect IQ の開発者ページ](https://apps.garmin.com/developer/dashboard) に、時計と同じ Garmin アカウントでログインする
 2. Releases の `*-beta.iq` をアップロードし、「Beta App」にチェックを入れる
 3. 登録されたアプリのページをスマホで開き、Connect IQ アプリからインストールする
-4. 次からは、新しい `*-beta.iq` を同じアプリの更新としてアップロードする
+4. 次からは、版を上げてマージするだけで、リリースとベータアプリの更新まで自動で進む（`release.yml`）
+
+自動更新は Garmin の公式 API ではなく、開発者ページと同じ通信を使う。失敗したときは、開発者ページの「Upload New Version」から手動で上げる。
+ログイン情報は Environment `garmin-store` の `GARMIN_USERNAME` / `GARMIN_PASSWORD` に置く（main の実行からしか読めない）。
 
 ## 滑走の判定（スノーボード）
 

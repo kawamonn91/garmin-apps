@@ -65,5 +65,8 @@ jobs:
       - name: アプリの版がそろっているか確かめる
         run: bash tools/version.sh
 
+      - name: ストアへのアップロード処理のテスト
+        run: python3 -m unittest discover -s tools
+
       - name: 全アプリの結果を確かめる
         run: '[ "${{ needs.app.result }}" = success ]'
