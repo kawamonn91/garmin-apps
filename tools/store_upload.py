@@ -58,17 +58,20 @@ class Store:
     def __init__(self, store=STORE, sso=SSO):
         self.api = store + "/api/ciq-developerservices"
         self.service = store + "/api/auth/login?returnTo=%2Fen-US%2Fdeveloper%2Fdashboard"
+        self.sso = sso
         self.sign_in_url = sso + "/sso/signin?" + urllib.parse.urlencode(
             {"service": self.service, "clientId": "APPS_LIBRARY", "embedWidget": "true"}
         )
         self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         self.developer = None
 
-    def request(self, step, method, url, data=None, content_type=None):
+    def request(self, step, method, url, data=None, content_type=None, origin=None):
         """step は失敗したときに出す手順の名前。URL はチケットを含むことがあるので出さない"""
         headers = {"User-Agent": "connect-iq-uploader/1.0", "Accept": "application/json, text/html"}
         if content_type:
             headers["Content-Type"] = content_type
+        if origin:
+            headers["Origin"] = origin
         try:
             with self.opener.open(urllib.request.Request(url, data, headers, method=method), timeout=60) as response:
                 return response.read()
@@ -95,6 +98,7 @@ class Store:
         result = self.request(
             "ログイン", "POST", self.sign_in_url,
             urllib.parse.urlencode(fields).encode(), "application/x-www-form-urlencoded",
+            origin=self.sso,  # フォームを取得した場所。ないとログインとして扱われない
         ).decode(errors="replace")
         ticket = re.search(r"ticket=([A-Za-z0-9-]+)", result)
         if not ticket:
