@@ -37,4 +37,21 @@ module HardEventDetectorTest {
         detector.update(10000, 0.0);
         return detector.getBrakes() == 0;
     }
+
+    (:test)
+    function countsOppositeReversalWithoutGap(logger as Test.Logger) as Boolean {
+        var brakeThenAccel = feed([20.0, 15.0, 20.0] as Array<Float>);
+        var accelThenBrake = feed([10.0, 15.0, 10.0] as Array<Float>);
+        return brakeThenAccel.getBrakes() == 1 && brakeThenAccel.getAccels() == 1
+            && accelThenBrake.getBrakes() == 1 && accelThenBrake.getAccels() == 1;
+    }
+
+    (:test)
+    function resetClearsPreviousSample(logger as Test.Logger) as Boolean {
+        var detector = new HardEventDetector();
+        detector.update(0, 25.0);
+        detector.reset();
+        detector.update(1000, 0.0);
+        return detector.getBrakes() == 0 && detector.getAccels() == 0;
+    }
 }

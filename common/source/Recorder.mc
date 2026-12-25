@@ -11,6 +11,7 @@ class Recorder {
     private var _tracker as Tracker;
     private var _session as ActivityRecording.Session?;
     private var _quality as Number = 0;
+    private var _lastTimerSec as Number = 0;
 
     function initialize(tracker as Tracker) {
         _tracker = tracker;
@@ -62,13 +63,14 @@ class Recorder {
         var session = _session;
         if (session != null && session.isRecording()) {
             session.stop();
+            _tracker.onPause();
         }
     }
 
     //! 記録中の下ボタン。区切りとして扱われたら true
     function pressLap() as Boolean {
         var session = _session;
-        if (session == null || !session.isRecording() || !_tracker.onLapButton(getDistance())) {
+        if (session == null || !session.isRecording() || !_tracker.onLapButton(getTimerSec(), getDistance())) {
             return false;
         }
         session.addLap();
@@ -76,7 +78,22 @@ class Recorder {
     }
 
     private function getDistance() as Float? {
-        return Activity.getActivityInfo().elapsedDistance;
+        var info = Activity.getActivityInfo();
+        if (info == null) {
+            return null;
+        }
+        return info.elapsedDistance;
+    }
+
+    private function getTimerSec() as Number {
+        var info = Activity.getActivityInfo();
+        if (info != null) {
+            var timerTime = info.timerTime;
+            if (timerTime != null) {
+                _lastTimerSec = timerTime / 1000;
+            }
+        }
+        return _lastTimerSec;
     }
 
     //! 保存できたら true。失敗したときは記録を手放さず、やり直せるようにする
@@ -85,12 +102,16 @@ class Recorder {
         if (session == null) {
             return false;
         }
-        _tracker.onFinish(getDistance());
+        var timerSec = getTimerSec();
+        var distance = getDistance();
+        _tracker.onBeforeSave(timerSec, distance);
         pause();
         if (!session.save()) {
             return false;
         }
+        _tracker.onSaved(timerSec, distance);
         _session = null;
+        _lastTimerSec = 0;
         _tracker = next;
         return true;
     }
@@ -103,6 +124,7 @@ class Recorder {
             _tracker.onDiscard();
         }
         _session = null;
+        _lastTimerSec = 0;
         _tracker = next;
     }
 
@@ -113,11 +135,8 @@ class Recorder {
             return;
         }
         var activity = Activity.getActivityInfo();
-        var altitude = null as Float?;
-        if (activity != null) {
-            altitude = activity.altitude;
-        }
-        if (_tracker.onSample(System.getTimer(), info.speed, altitude, getDistance())) {
+        var altitude = activity != null && activity.altitude != null ? activity.altitude : info.altitude;
+        if (_tracker.onSample(System.getTimer(), getTimerSec(), info.speed, altitude, getDistance())) {
             session.addLap();
         }
         WatchUi.requestUpdate();

@@ -65,7 +65,9 @@ class RecordDelegate extends WatchUi.BehaviorDelegate {
     }
 
     private function buzz() as Void {
-        Attention.vibrate([new Attention.VibeProfile(50, 200)] as Array<Attention.VibeProfile>);
+        if (Attention has :vibrate) {
+            Attention.vibrate([new Attention.VibeProfile(50, 200)] as Array<Attention.VibeProfile>);
+        }
     }
 
     private function openMenu() as Void {

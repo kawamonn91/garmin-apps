@@ -14,7 +14,7 @@ module RunList {
         for (var i = 0; i < runs.size(); i++) {
             var run = runs[i];
             var date = Gregorian.info(new Time.Moment(run.start), Time.FORMAT_SHORT);
-            var runDay = (date.month as Number) * 100 + date.day;
+            var runDay = date.year * 10000 + (date.month as Number) * 100 + date.day;
             number = runDay == day ? number + 1 : 1; // 本数は日ごとに数え直す
             day = runDay;
             var label = "#" + number + "  " + run.descent.format("%.0f") + " m  " + Format.km(run.distance);
@@ -71,6 +71,9 @@ class DeleteRunDelegate extends WatchUi.ConfirmationDelegate {
             var index = _menu.findItemById(_start);
             if (index >= 0) {
                 _menu.deleteItem(index);
+            }
+            if (RunLog.load().size() == 0) {
+                _menu.addItem(new WatchUi.MenuItem(Rez.Strings.NoRuns, null, null, null));
             }
         }
         return true;

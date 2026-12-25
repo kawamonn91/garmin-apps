@@ -45,21 +45,39 @@ class SnowboardTracker extends Tracker {
         writeLap(0, 0.0);
     }
 
-    function onSample(timeMs as Number, speed as Float?, altitude as Float?, distance as Float?) as Boolean {
+    function onSample(timeMs as Number, timerSec as Number, speed as Float?, altitude as Float?, distance as Float?) as Boolean {
         if (altitude == null) {
             return false;
         }
-        return handle(_detector.update(Time.now().value(), altitude,
+        return handle(_detector.update(Time.now().value(), timerSec, altitude,
             speed == null ? 0.0 : speed, distance == null ? 0.0 : distance));
     }
 
     //! 下のボタン: 滑走とリフトを手動で切り替える
-    function onLapButton(distance as Float?) as Boolean {
-        return handle(_detector.toggle(Time.now().value(), distance == null ? 0.0 : distance));
+    function onLapButton(timerSec as Number, distance as Float?) as Boolean {
+        return handle(_detector.toggle(Time.now().value(), timerSec, distance == null ? 0.0 : distance));
     }
 
-    function onFinish(distance as Float?) as Void {
-        handle(_detector.stop(Time.now().value(), distance == null ? 0.0 : distance));
+    function onBeforeSave(timerSec as Number, distance as Float?) as Void {
+        var run = _detector.previewStop(timerSec, distance == null ? 0.0 : distance);
+        if (run != null) {
+            writeLap(_runs.size() + 1, run.descent);
+            writeTotalsWithExtra(1, run.descent);
+        } else {
+            writeLap(0, 0.0);
+            writeTotals();
+        }
+    }
+
+    function onSaved(timerSec as Number, distance as Float?) as Void {
+        // session.save() 後は FIT フィールドへの setData() が無効になるため、ログ保存のみ行う
+        if (_detector.stop(Time.now().value(), timerSec, distance == null ? 0.0 : distance) == RunDetector.EVENT_RUN_END) {
+            var run = _detector.getLastRun();
+            if (run != null) {
+                RunLog.add(run);
+                _runs.add(run);
+            }
+        }
     }
 
     function onDiscard() as Void {
@@ -145,20 +163,24 @@ class SnowboardTracker extends Tracker {
         var descentField = _lapDescentField;
         if (runField != null && descentField != null) {
             runField.setData(number);
-            descentField.setData(descent.toNumber());
+            descentField.setData(descent < 0.0 ? 0 : descent.toNumber());
         }
     }
 
     private function writeTotals() as Void {
+        writeTotalsWithExtra(0, 0.0);
+    }
+
+    private function writeTotalsWithExtra(extraRuns as Number, extraDescent as Float) as Void {
         var runs = _runsField;
         var descent = _descentField;
         if (runs != null && descent != null) {
-            var total = 0.0;
+            var total = extraDescent < 0.0 ? 0.0 : extraDescent;
             for (var i = 0; i < _runs.size(); i++) {
                 total += _runs[i].descent;
             }
-            runs.setData(_runs.size());
-            descent.setData(total.toNumber());
+            runs.setData(_runs.size() + extraRuns);
+            descent.setData(total < 0.0 ? 0 : total.toNumber());
         }
     }
 }
