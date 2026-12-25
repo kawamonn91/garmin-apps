@@ -9,4 +9,5 @@
     <string id="DiscardConfirm">Discard activity?</string>
     <string id="Saved">Saved</string>
     <string id="SaveFailed">Save failed</string>
+    <string id="RecordingNoGps">Rec (no GPS)</string>
 </strings>

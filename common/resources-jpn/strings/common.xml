@@ -9,4 +9,5 @@
     <string id="DiscardConfirm">記録を破棄しますか？</string>
     <string id="Saved">保存しました</string>
     <string id="SaveFailed">保存できませんでした</string>
+    <string id="RecordingNoGps">記録中 GPSなし</string>
 </strings>

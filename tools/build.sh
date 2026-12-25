@@ -31,10 +31,11 @@ timeout 120 monkeydo bin/test.prg "$device" -t | tee /tmp/result.txt || true
 grep -q '^PASSED' /tmp/result.txt
 
 echo "== 操作の確認と撮影"
-# 開始ボタンを押して記録し、もう一度押して一時停止メニューを出す
+# 開始ボタンを押して記録し、もう一度押して一時停止メニューから保存する
 (apt-get update && apt-get install -y --no-install-recommends xdotool) >/dev/null 2>&1
 shot() { cp /tmp/Xvfb_screen0 "bin/$1.xwd"; }
-press_start() { xdotool mousemove 520 332 mousedown 1; sleep 0.2; xdotool mouseup 1; }
+click() { xdotool mousemove "$1" "$2" mousedown 1; sleep 0.2; xdotool mouseup 1; }
+press_start() { click 520 332; }
 
 timeout 40 monkeydo "bin/$app.prg" "$device" >/tmp/run.txt 2>&1 &
 sleep 8
@@ -45,5 +46,8 @@ shot 2-recording
 press_start
 sleep 2
 shot 3-paused
+click 294 503 # 保存
+sleep 1
+shot 4-saved
 cat /tmp/run.txt
 if grep -qi 'error' /tmp/run.txt; then exit 1; fi

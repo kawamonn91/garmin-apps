@@ -44,10 +44,13 @@ jobs:
 
       - name: テストとリリース版のビルド
         run: |
+          pids=()
           for app in snowboard drive; do
             docker run --rm -v "$PWD:/work" -v "$RUNNER_TEMP/key:/key:ro" -w /work --entrypoint bash "$IMAGE" \
-              tools/build.sh "$app" /key/developer_key.der
+              tools/build.sh "$app" /key/developer_key.der &
+            pids+=($!)
           done
+          for pid in "${pids[@]}"; do wait "$pid"; done
 
       - name: リリースを作る
         env:

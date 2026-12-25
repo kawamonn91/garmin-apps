@@ -73,9 +73,14 @@ class RecordView extends WatchUi.View {
             color = Graphics.COLOR_YELLOW;
             text = Rez.Strings.Paused;
         }
+        // 記録中かどうかは常に分かるようにし、GPS 待ちは色と文言で重ねて示す
         if (!_recorder.isGpsReady()) {
             color = Graphics.COLOR_ORANGE;
-            text = Rez.Strings.WaitingGps;
+            if (!_recorder.hasSession()) {
+                text = Rez.Strings.WaitingGps;
+            } else if (_recorder.isRecording()) {
+                text = Rez.Strings.RecordingNoGps;
+            }
         }
         dc.setColor(color, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, y, Graphics.FONT_XTINY, WatchUi.loadResource(text) as String, justify);
