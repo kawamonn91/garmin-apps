@@ -36,6 +36,24 @@ class StoreError(Exception):
     pass
 
 
+def describe(page):
+    """ログイン後の画面が何だったかを、決まった言葉だけで表す（画面の中身は出さない）"""
+    found = []
+    status = re.search(r'var\s+status\s*=\s*"([A-Za-z_]{1,40})"', page)
+    if status:
+        found.append(f"status={status.group(1)}")
+    if re.search(r"isRecaptchaEnabled\s*=\s*[\"']?true", page):
+        found.append("画像認証を求められました")
+    if re.search(r"verifyMFA|mfa-code|MFA_REQUIRED|two-step", page, re.I):
+        found.append("二段階認証を求められました")
+    if 'id="login-form"' in page:
+        found.append("ログイン画面に戻されました")
+    title = re.search(r"<title>\s*([^<]{1,60}?)\s*</title>", page)
+    if title and "@" not in title.group(1):
+        found.append(f"画面名={title.group(1)}")
+    return "、".join(found) or f"想定外の応答 {len(page)} 文字"
+
+
 class Store:
     def __init__(self, store=STORE, sso=SSO):
         self.api = store + "/api/ciq-developerservices"
@@ -80,11 +98,7 @@ class Store:
         ).decode(errors="replace")
         ticket = re.search(r"ticket=([A-Za-z0-9-]+)", result)
         if not ticket:
-            status = re.search(r'var\s+status\s*=\s*"([A-Z_]{1,40})"', result)
-            raise StoreError(
-                f"ログインできません（{status.group(1) if status else '理由不明'}）。"
-                "ユーザー名とパスワード、二段階認証や画像認証を求められていないかを確認してください"
-            )
+            raise StoreError(f"ログインできません（{describe(result)}）")
         self.request("ログイン後の移動", "GET", self.service + "&ticket=" + ticket.group(1))
         user = self.json("開発者情報", "GET", self.api + "/developers")
         if not isinstance(user, dict) or not user.get("userId"):
