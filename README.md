@@ -51,5 +51,5 @@ Connect IQ Store の「ベータアプリ」を使うと、審査なしで自分
 - `common/` … 両アプリ共通（記録・画面・操作）。各アプリは `Tracker` を継承し、`createTracker()` を定義する
 - ビルドとテスト（SDK 入りのコンテナを使う。イメージは `.github/workflows/ci.yml` の `IMAGE`）:
   `docker run --rm -v "$PWD:/work" -w /work --entrypoint bash <IMAGE> tools/build.sh snowboard`
-- リリース: 両方の `manifest.xml` の `version` を上げてマージし、同じ版のタグ（`v0.1.0`）を push する
+- リリース: 両方の `manifest.xml` の `version` を上げてマージすると、タグと GitHub Releases が自動で作られる
 - 署名鍵は GitHub Secrets の `DEVELOPER_KEY_BASE64` に置く。リポジトリには入れない

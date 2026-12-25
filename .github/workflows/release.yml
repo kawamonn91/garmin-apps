@@ -1,16 +1,16 @@
-# v で始まるタグ（v0.1.0 など）を push すると、署名済みの .prg / .iq を GitHub Releases に置く。
-# Connect IQ Store への公開は、.iq を手元から開発者ページにアップロードして行う。
+# main に入った manifest.xml の版がまだ出ていなければ、署名済みの .prg / .iq を GitHub Releases に置く。
+# 版を上げていないマージでは何もしない。
 name: release
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 
 env:
@@ -24,17 +24,21 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: タグとアプリの版が合っているか確かめる
+      - name: 出ていない版かどうか確かめる
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          for app in snowboard drive; do
-            version="$(sed -n 's/.*<iq:application.* version="\([^"]*\)".*/\1/p' "$app/manifest.xml")"
-            if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-              echo "::error::タグ（$GITHUB_REF_NAME）が $app/manifest.xml の version（$version）と合いません"
-              exit 1
-            fi
-          done
+          tag="v$(bash tools/version.sh)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            echo "$tag はリリース済みです"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: 開発者キーを書き出す
+        if: steps.version.outputs.new == 'true'
         env:
           DEVELOPER_KEY_BASE64: ${{ secrets.DEVELOPER_KEY_BASE64 }}
         run: |
@@ -43,6 +47,7 @@ jobs:
           printf '%s' "$DEVELOPER_KEY_BASE64" | base64 -d > "$RUNNER_TEMP/key/developer_key.der"
 
       - name: テストとリリース版のビルド
+        if: steps.version.outputs.new == 'true'
         run: |
           pids=()
           for app in snowboard drive; do
@@ -53,13 +58,15 @@ jobs:
           for pid in "${pids[@]}"; do wait "$pid"; done
 
       - name: リリースを作る
+        if: steps.version.outputs.new == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
           mkdir dist
           cp snowboard/bin/snowboard{.prg,.iq,-beta.iq} drive/bin/drive{.prg,.iq,-beta.iq} dist/
           (cd dist && sha256sum * > SHA256SUMS)
-          gh release create "$GITHUB_REF_NAME" dist/* --target "$GITHUB_SHA" --title "$GITHUB_REF_NAME" \
+          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "$TAG" --generate-notes \
             --notes "vívoactive 5 用。.prg を時計の GARMIN/APPS にコピーすると使えます（手順は README）。"
 
       - name: 開発者キーを消す
