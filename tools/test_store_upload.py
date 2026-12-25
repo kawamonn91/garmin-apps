@@ -47,6 +47,8 @@ class FakeGarmin(BaseHTTPRequestHandler):
         if url.path == "/sso/signin":
             form = dict(urllib.parse.parse_qsl(body.decode()))
             state["logins"] += 1
+            if not self.headers.get("Origin"):
+                return self.reply('<form id="login-form">')
             good = form.get("_csrf") == "abc" and form.get("password") == LOGIN["GARMIN_PASSWORD"]
             return self.reply('url = "https://x?ticket=ST-1-x"' if good else 'var status = "FAIL";')
         if url.path.endswith("/iqFiles/validate"):
