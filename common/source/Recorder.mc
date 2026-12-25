@@ -79,13 +79,19 @@ class Recorder {
 
     private function getDistance() as Float? {
         var info = Activity.getActivityInfo();
-        return info == null ? null : info.elapsedDistance;
+        if (info == null) {
+            return null;
+        }
+        return info.elapsedDistance;
     }
 
     private function getTimerSec() as Number {
         var info = Activity.getActivityInfo();
-        if (info != null && info.timerTime != null) {
-            _lastTimerSec = info.timerTime / 1000;
+        if (info != null) {
+            var timerTime = info.timerTime;
+            if (timerTime != null) {
+                _lastTimerSec = timerTime / 1000;
+            }
         }
         return _lastTimerSec;
     }
