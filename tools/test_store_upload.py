@@ -50,7 +50,9 @@ class FakeGarmin(BaseHTTPRequestHandler):
             if not self.headers.get("Origin"):
                 return self.reply('<form id="login-form">')
             good = form.get("_csrf") == "abc" and form.get("password") == LOGIN["GARMIN_PASSWORD"]
-            return self.reply('url = "https://x?ticket=ST-1-x"' if good else 'var status = "FAIL";')
+            if not good:
+                return self.reply('var status = "FAIL";', status=401)
+            return self.reply('url = "https://x?ticket=ST-1-x"')
         if url.path.endswith("/iqFiles/validate"):
             state["files"].append(b"IQDATA" in body)
             return self.reply({"tempFileId": "t1", "signatureCheckSuccessFul": state["signature"]})
@@ -92,7 +94,8 @@ class StoreUploadTest(unittest.TestCase):
         self.assertEqual(self.state["files"], [])
 
     def test_check_changes_nothing(self):
-        self.assertIn("0.2.0", self.run_tool("check"))
+        pasted = {**LOGIN, "GARMIN_PASSWORD": LOGIN["GARMIN_PASSWORD"] + "\n"}
+        self.assertIn("0.2.0", self.run_tool("check", environment=pasted))
         self.assertEqual(self.state["files"], [])
 
     def test_wrong_password_is_tried_once(self):
