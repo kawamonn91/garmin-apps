@@ -1,0 +1,12 @@
+<strings>
+    <string id="Ready">Press START</string>
+    <string id="Recording">Recording</string>
+    <string id="Paused">Paused</string>
+    <string id="WaitingGps">Waiting for GPS</string>
+    <string id="Resume">Resume</string>
+    <string id="Save">Save</string>
+    <string id="Discard">Discard</string>
+    <string id="DiscardConfirm">Discard activity?</string>
+    <string id="Saved">Saved</string>
+    <string id="SaveFailed">Save failed</string>
+</strings>

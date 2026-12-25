@@ -1,0 +1,10 @@
+<strings>
+    <string id="AppName">Drive Log</string>
+    <string id="Distance">Distance</string>
+    <string id="AvgSpeed">Avg</string>
+    <string id="HardBrakes">Hard brakes</string>
+    <string id="HardAccels">Hard accels</string>
+    <string id="Brake">Brake</string>
+    <string id="Accel">Accel</string>
+    <string id="TimesUnit">times</string>
+</strings>

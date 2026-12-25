@@ -1,0 +1,9 @@
+<strings>
+    <string id="AppName">Snowboard</string>
+    <string id="Runs">Runs</string>
+    <string id="MaxSpeed">Max</string>
+    <string id="Descent">Descent</string>
+    <string id="HeartRate">HR</string>
+    <string id="RunsUnit">runs</string>
+    <string id="MeterUnit">m</string>
+</strings>

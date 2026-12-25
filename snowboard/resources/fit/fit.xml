@@ -1,0 +1,4 @@
+<fitContributions>
+    <fitField id="0" displayInActivitySummary="true" sortOrder="0" precision="0" dataLabel="@Strings.Runs" unitLabel="@Strings.RunsUnit" />
+    <fitField id="1" displayInActivitySummary="true" sortOrder="1" precision="0" dataLabel="@Strings.Descent" unitLabel="@Strings.MeterUnit" />
+</fitContributions>

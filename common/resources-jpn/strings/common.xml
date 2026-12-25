@@ -1,0 +1,12 @@
+<strings>
+    <string id="Ready">開始ボタンで記録</string>
+    <string id="Recording">記録中</string>
+    <string id="Paused">一時停止</string>
+    <string id="WaitingGps">GPS 測位中</string>
+    <string id="Resume">再開</string>
+    <string id="Save">保存</string>
+    <string id="Discard">破棄</string>
+    <string id="DiscardConfirm">記録を破棄しますか？</string>
+    <string id="Saved">保存しました</string>
+    <string id="SaveFailed">保存できませんでした</string>
+</strings>

@@ -1,0 +1,64 @@
+# v で始まるタグ（v0.1.0 など）を push すると、署名済みの .prg / .iq を GitHub Releases に置く。
+# Connect IQ Store への公開は、.iq を手元から開発者ページにアップロードして行う。
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/matco/connectiq-tester@sha256:802009faf9d65f4c321c059038272e027a79b120cf932abbb00856ae7cc4204f # SDK 9.3.0
+
+jobs:
+  release:
+    name: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: タグとアプリの版が合っているか確かめる
+        run: |
+          for app in snowboard drive; do
+            version="$(sed -n 's/.*<iq:application.* version="\([^"]*\)".*/\1/p' "$app/manifest.xml")"
+            if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+              echo "::error::タグ（$GITHUB_REF_NAME）が $app/manifest.xml の version（$version）と合いません"
+              exit 1
+            fi
+          done
+
+      - name: 開発者キーを書き出す
+        env:
+          DEVELOPER_KEY_BASE64: ${{ secrets.DEVELOPER_KEY_BASE64 }}
+        run: |
+          if [ -z "$DEVELOPER_KEY_BASE64" ]; then echo "::error::GitHub Secrets の DEVELOPER_KEY_BASE64 がありません"; exit 1; fi
+          mkdir "$RUNNER_TEMP/key"
+          printf '%s' "$DEVELOPER_KEY_BASE64" | base64 -d > "$RUNNER_TEMP/key/developer_key.der"
+
+      - name: テストとリリース版のビルド
+        run: |
+          for app in snowboard drive; do
+            docker run --rm -v "$PWD:/work" -v "$RUNNER_TEMP/key:/key:ro" -w /work --entrypoint bash "$IMAGE" \
+              tools/build.sh "$app" /key/developer_key.der
+          done
+
+      - name: リリースを作る
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir dist
+          cp snowboard/bin/snowboard.{prg,iq} drive/bin/drive.{prg,iq} dist/
+          (cd dist && sha256sum * > SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" dist/* --target "$GITHUB_SHA" --title "$GITHUB_REF_NAME" \
+            --notes "vívoactive 5 用。.prg を時計の GARMIN/APPS にコピーすると使えます（手順は README）。"
+
+      - name: 開発者キーを消す
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/key"

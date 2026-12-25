@@ -1,0 +1,9 @@
+<strings>
+    <string id="AppName">スノーボード</string>
+    <string id="Runs">滑走</string>
+    <string id="MaxSpeed">最高</string>
+    <string id="Descent">滑降</string>
+    <string id="HeartRate">心拍</string>
+    <string id="RunsUnit">本</string>
+    <string id="MeterUnit">m</string>
+</strings>
