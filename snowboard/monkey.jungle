@@ -1,0 +1,6 @@
+project.manifest = manifest.xml
+project.typecheck = 3
+
+base.sourcePath = source;../common/source
+base.resourcePath = resources;../common/resources
+base.lang.jpn = resources-jpn;../common/resources-jpn

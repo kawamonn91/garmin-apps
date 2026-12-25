@@ -1,0 +1,64 @@
+# PR と main への push のたびに、型チェック・単体テスト・ビルドを行う
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # SDK・機種データ・シミュレーター入りのイメージ。改ざんに備えて digest で固定する
+  IMAGE: ghcr.io/matco/connectiq-tester@sha256:802009faf9d65f4c321c059038272e027a79b120cf932abbb00856ae7cc4204f # SDK 9.3.0
+
+jobs:
+  app:
+    name: ${{ matrix.app }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [snowboard, drive]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: 型チェック・単体テスト・ビルド
+        run: docker run --rm -v "$PWD:/work" -w /work --entrypoint bash "$IMAGE" tools/build.sh ${{ matrix.app }}
+
+      - name: 画面を PNG にする
+        if: always()
+        run: |
+          sudo apt-get install -y -q netpbm >/dev/null
+          mkdir -p screens
+          for f in ${{ matrix.app }}/bin/*.xwd; do
+            [ ! -f "$f" ] || xwdtopnm < "$f" | pnmcut 0 0 588 944 | pnmtopng > "screens/$(basename "$f" .xwd).png"
+          done
+
+      # 使い捨ての鍵で署名した確認用。配布用は release.yml で作る
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ matrix.app }}
+          path: |
+            ${{ matrix.app }}/bin/${{ matrix.app }}.prg
+            screens/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  build:
+    name: build
+    if: always()
+    needs: app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: 全アプリの結果を確かめる
+        run: '[ "${{ needs.app.result }}" = success ]'
