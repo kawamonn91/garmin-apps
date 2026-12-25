@@ -9,11 +9,16 @@ class HardEventDetector {
 
     private var _lastTime as Number?;
     private var _lastSpeed as Float = 0.0;
-    private var _active as Boolean = false;
+    private var _activeDir as Number = 0; // -1: 急ブレーキ中, 0: 待機, 1: 急加速中
     private var _brakes as Number = 0;
     private var _accels as Number = 0;
 
     function initialize() {
+    }
+
+    function reset() as Void {
+        _lastTime = null;
+        _activeDir = 0;
     }
 
     function getBrakes() as Number {
@@ -34,7 +39,7 @@ class HardEventDetector {
             if (elapsed > 0 && elapsed <= MAX_INTERVAL) {
                 judge((speed - _lastSpeed) * 1000.0 / elapsed);
             } else {
-                _active = false;
+                _activeDir = 0;
             }
         }
         _lastTime = timeMs;
@@ -42,14 +47,26 @@ class HardEventDetector {
     }
 
     private function judge(acceleration as Float) as Void {
-        if (_active) {
-            _active = acceleration.abs() > RELEASE;
+        if (_activeDir < 0) {
+            if (acceleration >= LIMIT) {
+                _accels += 1;
+                _activeDir = 1;
+            } else if (acceleration.abs() <= RELEASE) {
+                _activeDir = 0;
+            }
+        } else if (_activeDir > 0) {
+            if (acceleration <= -LIMIT) {
+                _brakes += 1;
+                _activeDir = -1;
+            } else if (acceleration.abs() <= RELEASE) {
+                _activeDir = 0;
+            }
         } else if (acceleration <= -LIMIT) {
             _brakes += 1;
-            _active = true;
+            _activeDir = -1;
         } else if (acceleration >= LIMIT) {
             _accels += 1;
-            _active = true;
+            _activeDir = 1;
         }
     }
 }

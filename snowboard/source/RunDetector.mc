@@ -1,12 +1,14 @@
 import Toybox.Lang;
 
-//! ある時点の位置づけ（時刻は UNIX 秒、距離は m）
+//! ある時点の位置づけ（時刻は UNIX 秒、active は記録中の経過秒、距離は m）
 class Mark {
     var time as Number;
+    var active as Number;
     var distance as Float;
 
-    function initialize(time as Number, distance as Float) {
+    function initialize(time as Number, active as Number, distance as Float) {
         self.time = time;
+        self.active = active;
         self.distance = distance;
     }
 }
@@ -41,9 +43,9 @@ class RunDetector {
     private var _high as Float = 0.0;
     private var _low as Float = 0.0;
     private var _bottom as Float = 0.0;
-    private var _highMark as Mark = new Mark(0, 0.0);
-    private var _lowMark as Mark = new Mark(0, 0.0);
-    private var _start as Mark = new Mark(0, 0.0);
+    private var _highMark as Mark = new Mark(0, 0, 0.0);
+    private var _lowMark as Mark = new Mark(0, 0, 0.0);
+    private var _start as Mark = new Mark(0, 0, 0.0);
     private var _topSpeed as Float = 0.0;
     private var _last as RunRecord?;
 
@@ -69,8 +71,8 @@ class RunDetector {
         return _last;
     }
 
-    function update(time as Number, raw as Float, speed as Float, distance as Float) as Event {
-        var now = new Mark(time, distance);
+    function update(time as Number, active as Number, raw as Float, speed as Float, distance as Float) as Event {
+        var now = new Mark(time, active, distance);
         var previous = _altitude;
         if (previous == null) {
             _altitude = raw;
@@ -122,8 +124,8 @@ class RunDetector {
     }
 
     //! ボタンでの切り替え。以後の自動判定は、この時点の高度からやり直す
-    function toggle(time as Number, distance as Float) as Event {
-        var now = new Mark(time, distance);
+    function toggle(time as Number, active as Number, distance as Float) as Event {
+        var now = new Mark(time, active, distance);
         var altitude = currentAltitude();
         if (_state == STATE_RUN) {
             finish(now);
@@ -136,12 +138,20 @@ class RunDetector {
         return EVENT_RUN_START;
     }
 
+    //! 保存前の見込み計算（状態や履歴は変えない）
+    function previewStop(active as Number, distance as Float) as RunRecord? {
+        if (_state != STATE_RUN) {
+            return null;
+        }
+        return buildRun(new Mark(0, active, distance));
+    }
+
     //! 記録の終わり。滑走の途中なら、そこまでを 1 本にする
-    function stop(time as Number, distance as Float) as Event {
+    function stop(time as Number, active as Number, distance as Float) as Event {
         if (_state != STATE_RUN) {
             return EVENT_NONE;
         }
-        finish(new Mark(time, distance));
+        finish(new Mark(time, active, distance));
         _state = STATE_WAIT;
         return EVENT_RUN_END;
     }
@@ -174,10 +184,23 @@ class RunDetector {
         _lowMark = now;
     }
 
+    private function buildRun(end as Mark) as RunRecord? {
+        var duration = end.active - _start.active;
+        if (duration < MIN_DURATION) {
+            return null;
+        }
+        var dist = end.distance - _start.distance;
+        var descent = _high - _low;
+        return new RunRecord(
+            _start.time,
+            duration,
+            dist < 0.0 ? 0.0 : dist,
+            descent < 0.0 ? 0.0 : descent,
+            _topSpeed
+        );
+    }
+
     private function finish(end as Mark) as Void {
-        var duration = end.time - _start.time;
-        _last = duration < MIN_DURATION
-            ? null
-            : new RunRecord(_start.time, duration, end.distance - _start.distance, _high - _low, _topSpeed);
+        _last = buildRun(end);
     }
 }

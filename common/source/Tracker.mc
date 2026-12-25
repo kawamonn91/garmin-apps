@@ -24,17 +24,25 @@ class Tracker {
     }
 
     //! 測位のたびに呼ばれる。ラップを区切るときは true を返す
-    function onSample(timeMs as Number, speed as Float?, altitude as Float?, distance as Float?) as Boolean {
+    function onSample(timeMs as Number, timerSec as Number, speed as Float?, altitude as Float?, distance as Float?) as Boolean {
         return false;
     }
 
     //! 記録中に下のボタンが押された。ラップを区切るときは true を返す
-    function onLapButton(distance as Float?) as Boolean {
+    function onLapButton(timerSec as Number, distance as Float?) as Boolean {
         return false;
     }
 
-    //! 保存の直前
-    function onFinish(distance as Float?) as Void {
+    //! 一時停止した
+    function onPause() as Void {
+    }
+
+    //! 保存の直前（FIT フィールドの確定のみ。保存が失敗しても状態を壊さない）
+    function onBeforeSave(timerSec as Number, distance as Float?) as Void {
+    }
+
+    //! 保存に成功した直後
+    function onSaved(timerSec as Number, distance as Float?) as Void {
     }
 
     //! 記録を破棄した

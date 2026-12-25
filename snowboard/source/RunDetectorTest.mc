@@ -7,6 +7,7 @@ import Toybox.Test;
 class Slope {
     var detector as RunDetector = new RunDetector();
     var time as Number = 1000;
+    var active as Number = 0;
     var altitude as Float = 1000.0;
     var distance as Float = 0.0;
     var noise as Float = 0.0;
@@ -18,15 +19,20 @@ class Slope {
     function move(seconds as Number, climb as Float, speed as Float) as Void {
         for (var i = 0; i < seconds; i++) {
             time += 1;
+            active += 1;
             altitude += climb;
             distance += speed;
             var wobble = noise * Math.sin(time * 0.7).toFloat();
-            collect(detector.update(time, altitude + wobble, speed, distance));
+            collect(detector.update(time, active, altitude + wobble, speed, distance));
         }
     }
 
+    function pause(seconds as Number) as Void {
+        time += seconds;
+    }
+
     function press() as Void {
-        collect(detector.toggle(time, distance));
+        collect(detector.toggle(time, active, distance));
     }
 
     private function collect(event as RunDetector.Event) as Void {
@@ -116,6 +122,28 @@ module RunDetectorTest {
         slope.move(60, -3.0, 12.0);
         slope.move(60, 2.0, 4.0); // 押し忘れてもリフトで区切る
         return slope.runs.size() == 1 && slope.detector.getState() == RunDetector.STATE_LIFT;
+    }
+
+    (:test)
+    function excludesPausedTimeFromRunDuration(logger as Test.Logger) as Boolean {
+        var slope = new Slope();
+        slope.move(5, 0.0, 0.0);
+        slope.press();
+        slope.move(30, -2.0, 10.0);
+        slope.pause(300); // 一時停止中は滑走時間に含めない
+        slope.move(20, -2.0, 10.0);
+        slope.press();
+        return slope.runs.size() == 1 && slope.runs[0].duration == 50;
+    }
+
+    (:test)
+    function previewStopDoesNotMutateState(logger as Test.Logger) as Boolean {
+        var slope = new Slope();
+        slope.move(5, 0.0, 0.0);
+        slope.press();
+        slope.move(30, -2.0, 10.0);
+        var preview = slope.detector.previewStop(slope.active, slope.distance);
+        return preview != null && preview.duration == 30 && slope.detector.getState() == RunDetector.STATE_RUN;
     }
 }
 
