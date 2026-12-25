@@ -76,6 +76,9 @@ class Store:
             with self.opener.open(urllib.request.Request(url, data, headers, method=method), timeout=60) as response:
                 return response.read()
         except urllib.error.HTTPError as error:
+            if origin and error.code in (401, 403):  # ログインの拒否。理由は画面に書かれている
+                page = error.read().decode(errors="replace")
+                raise StoreError(f"ログインを拒否されました（HTTP {error.code}、{describe(page)}）") from None
             raise StoreError(f"{step}: HTTP {error.code}") from None
         except urllib.error.URLError:
             raise StoreError(f"{step}: 接続できません") from None
@@ -144,7 +147,7 @@ class Store:
 
 def run(store, arguments, environment):
     username = environment.get("GARMIN_USERNAME", "").strip()
-    password = environment.get("GARMIN_PASSWORD", "")
+    password = environment.get("GARMIN_PASSWORD", "").rstrip("\r\n")
     if not username or not password:
         raise StoreError("GARMIN_USERNAME と GARMIN_PASSWORD が登録されていません")
     packages = {}
