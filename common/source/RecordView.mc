@@ -69,6 +69,10 @@ class RecordView extends WatchUi.View {
         if (_recorder.isRecording()) {
             color = Graphics.COLOR_RED;
             text = Rez.Strings.Recording;
+            var status = _recorder.getTracker().getStatus();
+            if (status != null) {
+                text = status;
+            }
         } else if (_recorder.hasSession()) {
             color = Graphics.COLOR_YELLOW;
             text = Rez.Strings.Paused;
@@ -78,7 +82,7 @@ class RecordView extends WatchUi.View {
             color = Graphics.COLOR_ORANGE;
             if (!_recorder.hasSession()) {
                 text = Rez.Strings.WaitingGps;
-            } else if (_recorder.isRecording()) {
+            } else if (_recorder.isRecording() && _recorder.getTracker().getStatus() == null) {
                 text = Rez.Strings.RecordingNoGps;
             }
         }

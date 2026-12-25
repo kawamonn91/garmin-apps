@@ -1,9 +1,18 @@
 <strings>
     <string id="AppName">Snowboard</string>
     <string id="Runs">Runs</string>
-    <string id="MaxSpeed">Max</string>
     <string id="Descent">Descent</string>
     <string id="HeartRate">HR</string>
     <string id="RunsUnit">runs</string>
     <string id="MeterUnit">m</string>
+    <string id="RunTopSpeed">Run max</string>
+    <string id="RunDescent">Run drop</string>
+    <string id="OnRun">On run</string>
+    <string id="OnLift">On lift</string>
+    <string id="RunList">Runs</string>
+    <string id="NoRuns">No runs yet</string>
+    <string id="DeleteRun">Delete this run?</string>
+    <string id="LapRun">Run no.</string>
+    <string id="LapDescent">Run descent</string>
+    <string id="NoUnit"> </string>
 </strings>

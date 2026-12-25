@@ -24,8 +24,34 @@ class Tracker {
     }
 
     //! 測位のたびに呼ばれる。ラップを区切るときは true を返す
-    function onSample(timeMs as Number, speed as Float?, altitude as Float?) as Boolean {
+    function onSample(timeMs as Number, speed as Float?, altitude as Float?, distance as Float?) as Boolean {
         return false;
+    }
+
+    //! 記録中に下のボタンが押された。ラップを区切るときは true を返す
+    function onLapButton(distance as Float?) as Boolean {
+        return false;
+    }
+
+    //! 保存の直前
+    function onFinish(distance as Float?) as Void {
+    }
+
+    //! 記録を破棄した
+    function onDiscard() as Void {
+    }
+
+    //! 「記録中」の代わりに出す状態。なければ null
+    function getStatus() as ResourceId? {
+        return null;
+    }
+
+    //! 詳細画面の名前。詳細画面がなければ null
+    function getDetailLabel() as ResourceId? {
+        return null;
+    }
+
+    function openDetail() as Void {
     }
 
     //! 画面の下に出す 4 項目（左上・右上・左下・右下）
