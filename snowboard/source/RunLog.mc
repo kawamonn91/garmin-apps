@@ -76,11 +76,11 @@ module RunLog {
     }
 
     function store(runs as Array<RunRecord>) as Void {
-        var rows = [] as Array<Application.PropertyValueType>;
+        var rows = [] as Array<Array<Number or Float> >;
         for (var i = 0; i < runs.size(); i++) {
             var run = runs[i];
-            rows.add([run.start, run.duration, run.distance, run.descent, run.topSpeed] as Array<Application.PropertyValueType>);
+            rows.add([run.start, run.duration, run.distance, run.descent, run.topSpeed] as Array<Number or Float>);
         }
-        Application.Storage.setValue(KEY, rows as Array<Application.PropertyValueType>);
+        Application.Storage.setValue(KEY, rows as Application.Storage.ValueType);
     }
 }

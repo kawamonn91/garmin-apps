@@ -77,7 +77,10 @@ class Recorder {
 
     private function getDistance() as Float? {
         var activity = Activity.getActivityInfo();
-        return activity == null ? null : activity.elapsedDistance;
+        if (activity == null) {
+            return null;
+        }
+        return activity.elapsedDistance;
     }
 
     //! 保存できたら true。失敗したときは記録を手放さず、やり直せるようにする
