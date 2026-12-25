@@ -1,0 +1,7 @@
+bin/
+gen/
+dist/
+.vscode/
+# 開発者キー（署名鍵）は絶対に入れない
+*.der
+*.pem
