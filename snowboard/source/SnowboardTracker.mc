@@ -70,7 +70,14 @@ class SnowboardTracker extends Tracker {
     }
 
     function onSaved(timerSec as Number, distance as Float?) as Void {
-        handle(_detector.stop(Time.now().value(), timerSec, distance == null ? 0.0 : distance));
+        // session.save() 後は FIT フィールドへの setData() が無効になるため、ログ保存のみ行う
+        if (_detector.stop(Time.now().value(), timerSec, distance == null ? 0.0 : distance) == RunDetector.EVENT_RUN_END) {
+            var run = _detector.getLastRun();
+            if (run != null) {
+                RunLog.add(run);
+                _runs.add(run);
+            }
+        }
     }
 
     function onDiscard() as Void {
