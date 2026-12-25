@@ -31,6 +31,66 @@ STORE = "https://apps.garmin.com"
 SSO = "https://sso.garmin.com"
 APPS = json.loads((Path(__file__).parent / "store.json").read_text(encoding="utf-8"))
 
+METADATA_FIELDS = (
+    "additionalAndroidAppUrls",
+    "additionalIosAppUrls",
+    "betaApp",
+    "shadowApp",
+    "selectedActivityTypes",
+    "requiringExternalSubscription",
+    "requestingTips",
+    "category",
+    "subCategory",
+    "policyUrl",
+    "devEmail",
+    "sourceUrl",
+    "videoUrl",
+    "reviewNotificationActive",
+    "migrationAllowed",
+    "paymentModel",
+    "selectedAntPlusProfiles",
+    "hardwareProductUrl",
+    "selectedCountries",
+    "iosAppUrl",
+    "androidAppUrl",
+)
+OPTIONAL_TEXT_FIELDS = frozenset({
+    "subCategory",
+    "policyUrl",
+    "sourceUrl",
+    "videoUrl",
+    "hardwareProductUrl",
+    "iosAppUrl",
+    "androidAppUrl",
+})
+
+
+def build_publish_metadata(details, temp_file_id, version, countries):
+    """現在のメタデータから確定（PUT）用の appMetadata を組み立てる"""
+    payload = {}
+    for key in METADATA_FIELDS:
+        value = details.get(key)
+        if key in OPTIONAL_TEXT_FIELDS:
+            if value:
+                payload[key] = value
+        elif key in details and value is not None:
+            payload[key] = value
+    if not payload.get("selectedCountries") and countries:
+        payload["selectedCountries"] = list(countries)
+    if isinstance(details.get("localizedAppModel"), list):
+        models = []
+        for entry in details["localizedAppModel"]:
+            if not isinstance(entry, dict):
+                continue
+            model = {k: v for k, v in entry.items() if k != "heroImageBase64Encoded"}
+            if model.get("heroImageUrl"):
+                model["deleteHeroImage"] = False
+            models.append(model)
+        payload["localizedAppModel"] = models
+    payload["tempFileId"] = temp_file_id
+    payload["externalAppVersion"] = version
+    return payload
+
 
 class StoreError(Exception):
     pass
@@ -64,6 +124,7 @@ class Store:
         )
         self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         self.developer = None
+        self._countries_cache = None
 
     def request(self, step, method, url, data=None, content_type=None, origin=None):
         """step は失敗したときに出す手順の名前。URL はチケットを含むことがあるので出さない"""
@@ -115,11 +176,22 @@ class Store:
     def app_url(self, app_id):
         return f"{self.api}/developers/{self.developer}/apps/{app_id}"
 
-    def current_version(self, app_id):
+    def metadata(self, app_id):
         details = self.json("アプリ情報", "GET", self.app_url(app_id) + "/metadata?isShadowApp=false")
         if not isinstance(details, dict) or details.get("betaApp") is not True:
             raise StoreError("アプリ情報: ベータアプリではないため中止します")
-        return (details.get("appIqFileInfoResult") or {}).get("newAppVersion")
+        return details
+
+    def current_version(self, app_id):
+        return self.metadata(app_id).get("externalAppVersion")
+
+    def countries(self):
+        if self._countries_cache is None:
+            items = self.json("配信国一覧", "GET", f"{self.api}/references/countries")
+            if not isinstance(items, list):
+                raise StoreError("配信国一覧: 応答が配列ではありません")
+            self._countries_cache = [item["id"] for item in items if isinstance(item, dict) and "id" in item]
+        return self._countries_cache
 
     def upload(self, app_id, package, version):
         boundary = uuid.uuid4().hex
@@ -136,13 +208,26 @@ class Store:
             raise StoreError("ファイルの検証: 受け付けられませんでした")
         if checked.get("signatureCheckSuccessFul") is False:
             raise StoreError("ファイルの検証: 前の版と署名鍵が違います")
+        temp_file_id = checked["tempFileId"]
         query = urllib.parse.urlencode({"locale": "en-US", "juniorAppUpdate": "false"})
         self.request(
             "新しい版の登録", "POST", f"{self.app_url(app_id)}/version?{query}",
-            json.dumps({"tempFileId": checked["tempFileId"], "appVersion": version}).encode(), "application/json",
+            json.dumps({"tempFileId": temp_file_id, "appVersion": version}).encode(), "application/json",
+        )
+        details = self.metadata(app_id)
+        countries = [] if details.get("selectedCountries") else self.countries()
+        publish_meta = build_publish_metadata(details, temp_file_id, version, countries)
+        put_boundary = uuid.uuid4().hex
+        put_body = (
+            f'--{put_boundary}\r\nContent-Disposition: form-data; name="appMetadata"; filename="blob"\r\n'
+            "Content-Type: application/json\r\n\r\n"
+        ).encode() + json.dumps(publish_meta).encode() + f"\r\n--{put_boundary}--\r\n".encode()
+        self.request(
+            "新しい版の確定", "PUT", self.app_url(app_id),
+            put_body, f"multipart/form-data; boundary={put_boundary}",
         )
         if self.current_version(app_id) != version:
-            raise StoreError("新しい版の登録: 送信しましたが、ストアの版が変わっていません。開発者ページを確認してください")
+            raise StoreError("新しい版の確定: 送信しましたが、ストアの版が変わっていません。開発者ページを確認してください")
 
 
 def run(store, arguments, environment):
@@ -160,9 +245,12 @@ def run(store, arguments, environment):
 
     store.sign_in(username, password)
     for app, app_id in APPS.items():
-        current = store.current_version(app_id)
+        details = store.metadata(app_id)
+        current = details.get("externalAppVersion")
+        staged = (details.get("appIqFileInfoResult") or {}).get("newAppVersion")
         if not packages:
-            print(f"{app}: ストアの版は {current}")
+            suffix = f"（仮登録: {staged}）" if staged and staged != current else ""
+            print(f"{app}: ストアの版は {current}{suffix}")
         elif current == version:
             print(f"{app}: {version} は登録済みです")
         else:

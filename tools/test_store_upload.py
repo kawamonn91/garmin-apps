@@ -37,8 +37,26 @@ class FakeGarmin(BaseHTTPRequestHandler):
             return self.reply("", status=401)
         if self.path.endswith("/developers"):
             return self.reply({"userId": "me"})
+        if self.path.endswith("/references/countries"):
+            return self.reply([{"id": "JP"}, {"id": "US"}])
         app = self.path.split("/apps/")[1].split("/")[0]
-        self.reply({"betaApp": state["beta"], "appIqFileInfoResult": {"newAppVersion": state["versions"][app]}})
+        self.reply({
+            "betaApp": state["beta"],
+            "externalAppVersion": state["versions"][app],
+            "appIqFileInfoResult": {"newAppVersion": state["staged"][app]},
+            "category": "sports",
+            "devEmail": "dev@example.com",
+            "selectedCountries": [],
+            "localizedAppModel": [
+                {
+                    "appLocale": "en-US",
+                    "appTitle": "App",
+                    "appDescription": "Desc",
+                    "heroImageUrl": "/hero.png",
+                    "heroImageBase64Encoded": "AAAA",
+                }
+            ],
+        })
 
     def do_POST(self):
         state = self.server.state
@@ -57,7 +75,18 @@ class FakeGarmin(BaseHTTPRequestHandler):
             state["files"].append(b"IQDATA" in body)
             return self.reply({"tempFileId": "t1", "signatureCheckSuccessFul": state["signature"]})
         if state["accepts"]:
-            state["versions"][url.path.split("/apps/")[1].split("/")[0]] = json.loads(body)["appVersion"]
+            state["staged"][url.path.split("/apps/")[1].split("/")[0]] = json.loads(body)["appVersion"]
+        self.reply("")
+
+    def do_PUT(self):
+        state = self.server.state
+        body = self.rfile.read(int(self.headers["Content-Length"]))
+        app = urllib.parse.urlparse(self.path).path.split("/apps/")[1].split("/")[0]
+        raw_json = body.split(b"\r\n\r\n", 1)[1].rsplit(b"\r\n--", 1)[0]
+        meta = json.loads(raw_json.decode("utf-8"))
+        state["published"][app] = meta
+        if state["accepts"]:
+            state["versions"][app] = meta["externalAppVersion"]
         self.reply("")
 
 
@@ -67,6 +96,8 @@ class StoreUploadTest(unittest.TestCase):
         self.server.state = self.state = {
             "beta": True, "signature": True, "accepts": True, "logins": 0, "files": [],
             "versions": {app_id: "0.2.0" for app_id in store_upload.APPS.values()},
+            "staged": {app_id: "0.2.0" for app_id in store_upload.APPS.values()},
+            "published": {},
         }
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
@@ -87,7 +118,24 @@ class StoreUploadTest(unittest.TestCase):
     def test_uploads_every_app(self):
         self.run_tool("upload", "0.3.0", self.folder)
         self.assertEqual(set(self.state["versions"].values()), {"0.3.0"})
+        self.assertEqual(set(self.state["staged"].values()), {"0.3.0"})
         self.assertEqual(self.state["files"], [True, True])
+        self.assertEqual(set(self.state["published"].keys()), set(store_upload.APPS.values()))
+        for meta in self.state["published"].values():
+            self.assertEqual(meta["tempFileId"], "t1")
+            self.assertEqual(meta["externalAppVersion"], "0.3.0")
+            self.assertEqual(meta["selectedCountries"], ["JP", "US"])
+            self.assertNotIn("heroImageBase64Encoded", meta["localizedAppModel"][0])
+            self.assertIs(meta["localizedAppModel"][0]["deleteHeroImage"], False)
+
+    def test_uploads_even_when_only_staged_differs(self):
+        for app_id in store_upload.APPS.values():
+            self.state["versions"][app_id] = "0.2.0"
+            self.state["staged"][app_id] = "0.2.2"
+        check_out = self.run_tool("check")
+        self.assertIn("仮登録: 0.2.2", check_out)
+        self.run_tool("upload", "0.2.3", self.folder)
+        self.assertEqual(set(self.state["versions"].values()), {"0.2.3"})
 
     def test_skips_uploaded_version(self):
         self.assertIn("登録済み", self.run_tool("upload", "0.2.0", self.folder))
