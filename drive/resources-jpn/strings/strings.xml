@@ -1,7 +1,7 @@
 <strings>
     <string id="AppName">運転記録</string>
     <string id="Distance">距離</string>
-    <string id="AvgSpeed">平均</string>
+    <string id="HeartRate">心拍</string>
     <string id="HardBrakes">急ブレーキ</string>
     <string id="HardAccels">急加速</string>
     <string id="Brake">急減速</string>

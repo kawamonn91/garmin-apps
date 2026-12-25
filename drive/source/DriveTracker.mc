@@ -43,10 +43,10 @@ class DriveTracker extends Tracker {
 
     function getMetrics(info as Activity.Info?) as Array<Metric> {
         var distance = info == null ? null : info.elapsedDistance;
-        var average = info == null ? null : info.averageSpeed;
+        var heartRate = info == null ? null : info.currentHeartRate;
         return [
             [Rez.Strings.Distance, Format.km(distance)],
-            [Rez.Strings.AvgSpeed, Format.kmh(average)],
+            [Rez.Strings.HeartRate, heartRate == null ? Format.EMPTY : heartRate.toString()],
             [Rez.Strings.Brake, _detector.getBrakes().toString()],
             [Rez.Strings.Accel, _detector.getAccels().toString()]
         ] as Array<Metric>;
